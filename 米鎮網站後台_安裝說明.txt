@@ -1,0 +1,21 @@
+米鎮商品管理後台 — 一次性安裝
+
+完成後，日常更新商品不需要再進 GitHub 改 HTML。
+你只要開啟：https://mizhen.tw/admin.html
+登入後即可新增、修改、刪除、上架／下架商品，並直接從手機上傳商品照片。
+
+一次性設定流程：
+1. 建立免費 Supabase 專案。
+2. 到 Supabase 的 SQL Editor，把「mizhen_setup.sql」全部貼上並執行。
+3. 到 Authentication > Users，新增一個管理員帳號（Email + 密碼）。
+4. 到 Project Settings > API，複製 Project URL 與 anon public key。
+5. 打開「supabase-config.js」，把兩個 PASTE... 改成剛才複製的資料。
+6. 把這 4 個檔案一次上傳到 GitHub mizhen-website：
+   - index.html
+   - admin.html
+   - supabase-config.js
+   - （mizhen_setup.sql 不必上傳，只是設定資料庫時使用）
+7. 等 GitHub Pages 更新後，打開 https://mizhen.tw/admin.html 登入。
+
+日後商品更新：
+只開 admin.html，不用再改 GitHub。

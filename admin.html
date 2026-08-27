@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>米鎮商品管理後台</title>
+<style>
+:root{--b:#0e5d4b;--bg:#f4f7f5;--line:#dfe7e3;--red:#b42318}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:#17211f}.wrap{width:min(980px,94%);margin:auto;padding:18px 0 60px}header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}.bar{width:min(980px,94%);margin:auto;height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-weight:900}.brand small{display:block;color:#6b7672;font-size:12px}.btn{border:0;border-radius:12px;padding:11px 15px;font-weight:800;background:#e9efec}.primary{background:var(--b);color:#fff}.danger{background:#fff0ef;color:var(--red)}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px}.login{max-width:460px;margin:60px auto}.field{margin:12px 0}.field label{display:block;font-size:13px;font-weight:800;margin-bottom:6px}.field input,.field select,.field textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row{display:flex;gap:10px;flex-wrap:wrap}.product{display:grid;grid-template-columns:82px 1fr auto;gap:14px;align-items:center;border-top:1px solid var(--line);padding:14px 0}.product:first-child{border-top:0}.thumb{width:82px;height:82px;border-radius:12px;background:#edf2ef;object-fit:cover;display:grid;place-items:center;font-size:34px}.muted{color:#6f7b76;font-size:13px}.toprow{display:flex;align-items:center;justify-content:space-between;gap:12px}.notice{padding:12px;border-radius:12px;background:#fff8dc;margin-top:14px}.hidden{display:none!important}@media(max-width:640px){.grid{grid-template-columns:1fr}.product{grid-template-columns:64px 1fr}.product .actions{grid-column:1/-1}.thumb{width:64px;height:64px}.btn{padding:10px 12px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-config.js"></script>
+</head>
+<body>
+<header><div class="bar"><div class="brand">米鎮商品管理後台<small>手機直接新增、修改、刪除商品</small></div><button id="logoutBtn" class="btn hidden" onclick="logout()">登出</button></div></header>
+<div class="wrap">
+  <section id="setupWarn" class="notice hidden">尚未完成雲端設定。請先設定 Supabase，完成後這個後台才會開始儲存資料。</section>
+  <section id="loginCard" class="card login">
+    <h2>管理員登入</h2><p class="muted">使用你在 Supabase 建立的管理員 Email 與密碼。</p>
+    <div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div>
+    <div class="field"><label>密碼</label><input id="password" type="password" autocomplete="current-password"></div>
+    <button class="btn primary" style="width:100%" onclick="login()">登入後台</button>
+    <p id="loginMsg" class="muted"></p>
+  </section>
+  <section id="app" class="hidden">
+    <div class="card">
+      <div class="toprow"><div><h2 style="margin:0">商品管理</h2><div class="muted">新增、修改、上架／下架、刪除商品</div></div><button class="btn primary" onclick="newProduct()">＋ 新增商品</button></div>
+      <div id="productList"></div>
+    </div>
+    <div id="editor" class="card hidden">
+      <div class="toprow"><h2 id="editorTitle" style="margin:0">新增商品</h2><button class="btn" onclick="closeEditor()">關閉</button></div>
+      <input id="pid" type="hidden">
+      <div class="grid">
+        <div class="field"><label>商品名稱</label><input id="name"></div>
+        <div class="field"><label>品牌</label><input id="brand"></div>
+        <div class="field"><label>分類</label><select id="category"><option>衛浴設備</option><option>電材設備</option><option>給排水材料</option><option>馬達設備</option><option>其他</option></select></div>
+        <div class="field"><label>價格／顯示文字</label><input id="price" value="歡迎詢價"></div>
+        <div class="field"><label>排序</label><input id="sort_order" type="number" value="0"></div>
+        <div class="field"><label>狀態</label><select id="is_active"><option value="true">上架</option><option value="false">下架</option></select></div>
+      </div>
+      <div class="field"><label>商品簡介</label><textarea id="description" rows="3"></textarea></div>
+      <div class="field"><label>備註／詢價說明</label><textarea id="note" rows="3"></textarea></div>
+      <div class="field"><label>商品照片</label><input id="imageFile" type="file" accept="image/*"><div id="imageStatus" class="muted"></div></div>
+      <input id="image_url" type="hidden">
+      <div class="row"><button class="btn primary" onclick="saveProduct()">儲存商品</button><button class="btn" onclick="closeEditor()">取消</button></div>
+      <p id="saveMsg" class="muted"></p>
+    </div>
+  </section>
+</div>
+<script>
+let sb=null, items=[];
+const configured=()=>window.MIZHEN_SUPABASE_URL && window.MIZHEN_SUPABASE_ANON_KEY && !window.MIZHEN_SUPABASE_URL.includes('PASTE_');
+if(configured()) sb=supabase.createClient(window.MIZHEN_SUPABASE_URL,window.MIZHEN_SUPABASE_ANON_KEY); else document.getElementById('setupWarn').classList.remove('hidden');
+async function init(){ if(!sb)return; const {data:{session}}=await sb.auth.getSession(); if(session) showApp(); }
+async function login(){ if(!sb){loginMsg.textContent='尚未完成雲端設定';return} loginMsg.textContent='登入中…'; const {error}=await sb.auth.signInWithPassword({email:email.value.trim(),password:password.value}); if(error){loginMsg.textContent='登入失敗：'+error.message;return} showApp(); }
+async function logout(){await sb.auth.signOut();location.reload()}
+async function showApp(){loginCard.classList.add('hidden');app.classList.remove('hidden');logoutBtn.classList.remove('hidden');await loadProducts()}
+async function loadProducts(){const {data,error}=await sb.from('products').select('*').order('sort_order',{ascending:true}).order('created_at',{ascending:false});if(error){alert(error.message);return}items=data||[];renderList()}
+function renderList(){productList.innerHTML=items.length?items.map(p=>`<div class="product">${p.image_url?`<img class="thumb" src="${p.image_url}">`:`<div class="thumb">📦</div>`}<div><b>${esc(p.name)}</b><div class="muted">${esc(p.brand||'')} ・ ${esc(p.category||'')} ・ ${p.is_active?'上架':'下架'}</div><div>${esc(p.price||'歡迎詢價')}</div></div><div class="actions row"><button class="btn" onclick="editProduct('${p.id}')">修改</button><button class="btn danger" onclick="removeProduct('${p.id}')">刪除</button></div></div>`).join(''):'<p class="muted">目前沒有商品，請按「新增商品」。</p>'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function newProduct(){editorTitle.textContent='新增商品';pid.value='';name.value='';brand.value='';category.value='其他';price.value='歡迎詢價';description.value='';note.value='';sort_order.value='0';is_active.value='true';image_url.value='';imageFile.value='';imageStatus.textContent='';editor.classList.remove('hidden');editor.scrollIntoView({behavior:'smooth'})}
+function editProduct(id){const p=items.find(x=>x.id===id);if(!p)return;editorTitle.textContent='修改商品';pid.value=p.id;name.value=p.name||'';brand.value=p.brand||'';category.value=p.category||'其他';price.value=p.price||'歡迎詢價';description.value=p.description||'';note.value=p.note||'';sort_order.value=p.sort_order||0;is_active.value=String(!!p.is_active);image_url.value=p.image_url||'';imageFile.value='';imageStatus.textContent=p.image_url?'目前已有照片':'目前沒有照片';editor.classList.remove('hidden');editor.scrollIntoView({behavior:'smooth'})}
+function closeEditor(){editor.classList.add('hidden')}
+async function uploadImage(){const f=imageFile.files[0];if(!f)return image_url.value||'';imageStatus.textContent='照片上傳中…';const ext=(f.name.split('.').pop()||'jpg').toLowerCase();const path=`${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;const {error}=await sb.storage.from('products').upload(path,f,{upsert:false});if(error)throw error;const {data}=sb.storage.from('products').getPublicUrl(path);imageStatus.textContent='照片上傳完成';return data.publicUrl}
+async function saveProduct(){if(!name.value.trim()){saveMsg.textContent='請先填商品名稱';return}saveMsg.textContent='儲存中…';try{const img=await uploadImage();const payload={name:name.value.trim(),brand:brand.value.trim(),category:category.value,price:price.value.trim()||'歡迎詢價',description:description.value.trim(),note:note.value.trim(),sort_order:Number(sort_order.value)||0,is_active:is_active.value==='true',image_url:img};let r;if(pid.value)r=await sb.from('products').update(payload).eq('id',pid.value);else r=await sb.from('products').insert(payload);if(r.error)throw r.error;saveMsg.textContent='已儲存，前台網站會自動更新';await loadProducts();closeEditor()}catch(e){saveMsg.textContent='儲存失敗：'+e.message}}
+async function removeProduct(id){if(!confirm('確定刪除這項商品？'))return;const {error}=await sb.from('products').delete().eq('id',id);if(error){alert(error.message);return}await loadProducts()}
+init();
+</script>
+</body></html>
